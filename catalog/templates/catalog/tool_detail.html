@@ -1,0 +1,182 @@
+{% extends "catalog/base.html" %}
+
+{% block title %}{{ tool.name }} Recipe — Developer Café{% endblock %}
+{% block meta_description %}{{ tool.tagline }}{% endblock %}
+
+{% block content %}
+<section class="detail-page-section" data-detail-slug="{{ tool.slug }}" data-active-os="{{ active_os }}">
+  <div class="container detail-container">
+    <nav class="breadcrumb-nav" aria-label="Breadcrumb">
+      <a href="{% url 'catalog:home' %}#catalog" class="breadcrumb-link">← Back to Menu</a>
+    </nav>
+
+    <div class="detail-header-card">
+      <div class="detail-title-row">
+        <div class="detail-identity">
+          <div class="tool-monogram detail-monogram" style="background-color: {{ tool.accent_color }};" aria-hidden="true">
+            {{ tool.monogram }}
+          </div>
+          <div>
+            <h1 class="detail-title">{{ tool.name }}</h1>
+            <div class="tool-meta">
+              <span>{{ tool.category }}</span>
+              <span aria-hidden="true">·</span>
+              <span class="tabular-nums">{{ tool.setup_time_minutes }} min</span>
+              {% if tool.origin_cli %}
+              <span aria-hidden="true">·</span>
+              <span class="meta-highlight">Classic 4</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn-outline"
+          data-save-toggle="{{ tool.slug }}"
+          aria-pressed="false"
+        >
+          Save to Tray
+        </button>
+      </div>
+
+      <p class="detail-description">{{ tool.tagline }}</p>
+
+      <!-- 3 Quick Links -->
+      <div class="official-links-grid">
+        <a href="{{ tool.download_url }}" target="_blank" rel="noopener noreferrer" class="official-link-card">
+          <span class="link-cell-label">01. Download</span>
+          <span class="official-link-text">{{ tool.download_display }} ↗</span>
+        </a>
+        <a href="{{ tool.docs_url }}" target="_blank" rel="noopener noreferrer" class="official-link-card">
+          <span class="link-cell-label">02. Docs</span>
+          <span class="official-link-text">{{ tool.docs_display }} ↗</span>
+        </a>
+        <a href="{{ tool.tutorial_url }}" target="_blank" rel="noopener noreferrer" class="official-link-card">
+          <span class="link-cell-label">03. Tutorial</span>
+          <span class="official-link-text">{{ tool.tutorial_display }} ↗</span>
+        </a>
+      </div>
+
+      <!-- OS-Specific Setup Recipe -->
+      <div class="detail-block">
+        <div class="detail-os-header">
+          <h2 class="detail-subheading">Setup Steps</h2>
+
+          <div class="segmented-control" role="group" aria-label="Choose operating system guide">
+            {% for os_id, os_label, guide in os_list %}
+            <button
+              type="button"
+              class="seg-btn {% if active_os == os_id %}is-active{% endif %}"
+              data-detail-os-tab="{{ os_id }}"
+            >
+              {{ os_label }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        {% for os_id, os_label, guide in os_list %}
+        {% if guide %}
+        <div
+          class="os-guide-panel"
+          data-os-panel="{{ os_id }}"
+          {% if active_os != os_id %}hidden{% endif %}
+        >
+          <p class="os-method-line">{{ os_label }}: <strong>{{ guide.method }}</strong></p>
+
+          {% if guide.install_command %}
+          <div class="command-block-wrap">
+            <div class="command-block-top">
+              <span class="link-cell-label">Install Command</span>
+              <button
+                type="button"
+                class="copy-inline-btn"
+                data-copy-text="{{ guide.install_command }}"
+              >
+                Copy
+              </button>
+            </div>
+            <pre class="terminal-pre"><code>{{ guide.install_command }}</code></pre>
+          </div>
+          {% endif %}
+
+          <ol class="setup-steps-list">
+            {% for step in guide.steps %}
+            <li class="setup-step-item">
+              <span class="step-index tabular-nums">0{{ forloop.counter }}</span>
+              <span>{{ step }}</span>
+            </li>
+            {% endfor %}
+          </ol>
+
+          <div class="verify-box">
+            <div class="command-block-top">
+              <span class="verify-box-label">Verify</span>
+              <button
+                type="button"
+                class="copy-inline-btn"
+                data-copy-text="{{ guide.verify_command }}"
+              >
+                Copy
+              </button>
+            </div>
+            <div class="verify-command-row">
+              <code class="verify-cmd-main">$ {{ guide.verify_command }}</code>
+              <span class="verify-expected">{{ guide.expected_output }}</span>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+
+      <!-- 3-Step Checklist -->
+      <div class="detail-block">
+        <h2 class="detail-subheading">Checklist</h2>
+        <div class="checklist-grid">
+          <button
+            type="button"
+            class="checklist-step-btn"
+            data-step-toggle="{{ tool.slug }}"
+            data-step-name="installed"
+            aria-pressed="false"
+          >
+            <span class="check-square" aria-hidden="true"></span>
+            <span>Installed</span>
+          </button>
+
+          <button
+            type="button"
+            class="checklist-step-btn"
+            data-step-toggle="{{ tool.slug }}"
+            data-step-name="learned"
+            aria-pressed="false"
+          >
+            <span class="check-square" aria-hidden="true"></span>
+            <span>Read Docs</span>
+          </button>
+
+          <button
+            type="button"
+            class="checklist-step-btn"
+            data-step-toggle="{{ tool.slug }}"
+            data-step-name="verified"
+            aria-pressed="false"
+          >
+            <span class="check-square" aria-hidden="true"></span>
+            <span>Verified</span>
+          </button>
+        </div>
+      </div>
+
+      {% if tool.common_pitfalls %}
+      <div class="pitfalls-box">
+        <p class="pitfalls-title">Quick Tip</p>
+        <p class="pitfalls-single">{{ tool.common_pitfalls.0 }}</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

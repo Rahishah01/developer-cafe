@@ -1,0 +1,365 @@
+{% extends "catalog/base.html" %}
+{% load static %}
+
+{% block content %}
+<!-- Compact Café Hero -->
+<section class="hero-section">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <div class="hero-copy-top">
+        <p class="hero-kicker">Curated Developer Library</p>
+        <h1 class="hero-title">Find it. <em>Install it.</em> Learn it.</h1>
+        <p class="hero-subtitle">
+          Official downloads, OS setup steps, tutorials, and verify commands on one café menu.
+        </p>
+
+        <!-- Quick Jump Search right in the Hero -->
+        <div class="hero-quick-search">
+          <input
+            type="search"
+            id="hero-search-input"
+            placeholder="What are you setting up? (Python, Django, Git...)"
+            aria-label="Quick search developer tools"
+            class="hero-search-field"
+          />
+          <a href="#catalog" id="hero-browse-btn" class="btn-roast">Browse Menu</a>
+        </div>
+      </div>
+
+      <div id="experience" class="hero-steps-bar">
+        <a href="#catalog" class="hero-step-item"><strong>01. Find</strong><span>Search menu</span></a>
+        <a href="#catalog" class="hero-step-item"><strong>02. Install</strong><span>OS steps</span></a>
+        <a href="#catalog" class="hero-step-item"><strong>03. Learn</strong><span>Docs &amp; guides</span></a>
+        <a href="#catalog" class="hero-step-item"><strong>04. Verify</strong><span>Run check</span></a>
+      </div>
+    </div>
+
+    <div class="hero-media">
+      <div class="hero-photo-frame">
+        <img
+          src="{% static 'catalog/images/hero_developer_cafe.jpg' %}"
+          alt="Laptop beside a ceramic espresso cup inside Developer Café"
+          class="hero-photo"
+        />
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Café Menu (Searchable Tool Catalog) -->
+<section id="catalog" class="catalog-section" data-active-os="{{ active_os }}">
+  <div class="container">
+    <div class="catalog-top">
+      <div>
+        <p class="section-kicker">House Menu</p>
+        <h2 class="section-title-lg">Developer Tool Menu</h2>
+      </div>
+
+      <div class="os-switcher-wrap">
+        <span class="os-switcher-label">Your OS</span>
+        <div class="segmented-control" role="group" aria-label="Select operating system">
+          <button
+            type="button"
+            class="seg-btn {% if active_os == 'macos' %}is-active{% endif %}"
+            data-os-select="macos"
+          >
+            macOS
+          </button>
+          <button
+            type="button"
+            class="seg-btn {% if active_os == 'windows' %}is-active{% endif %}"
+            data-os-select="windows"
+          >
+            Windows
+          </button>
+          <button
+            type="button"
+            class="seg-btn {% if active_os == 'linux' %}is-active{% endif %}"
+            data-os-select="linux"
+          >
+            Linux
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <form class="filter-toolbar" method="get" action="{% url 'catalog:home' %}#catalog" id="catalog-filter-form">
+      <div class="search-row">
+        <div class="search-input-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="catalog-search-input"
+            name="q"
+            value="{{ query }}"
+            placeholder="Filter by tool, category, or command..."
+            aria-label="Search developer tools"
+            class="search-input"
+          />
+          <button
+            type="button"
+            id="clear-search-btn"
+            class="search-clear-btn"
+            aria-label="Clear search query"
+            {% if not query %}hidden{% endif %}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="category-bar" role="group" aria-label="Filter by category">
+        {% for cat_value, cat_label in categories %}
+        <button
+          type="button"
+          class="cat-btn {% if active_category == cat_value %}is-active{% endif %}"
+          data-category-select="{{ cat_value }}"
+        >
+          {{ cat_label }}
+        </button>
+        {% endfor %}
+      </div>
+    </form>
+
+    <!-- Results Meta Bar -->
+    <div class="results-meta">
+      <span id="catalog-count-label" class="tabular-nums">
+        {{ tools_list|length }} of {{ all_tools_count }} tools
+      </span>
+      <div class="results-meta-actions">
+        <span id="inline-request-status" class="inline-request-status" hidden></span>
+        <button type="button" id="inline-request-btn" class="text-action-btn" hidden>
+          Not seeing "<span id="inline-request-name"></span>"? Request it →
+        </button>
+        <button type="button" id="reset-filters-btn" class="text-action-btn" {% if not query and active_category == 'All' and not only_origin_cli %}hidden{% endif %}>
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div id="catalog-empty-state" class="empty-catalog-box" {% if tools_list %}hidden{% endif %}>
+      <h3 id="empty-state-title" class="empty-title">No tools match that filter</h3>
+      <p id="empty-state-copy" class="empty-copy" hidden></p>
+      <div class="empty-actions-row">
+        <button type="button" id="request-tool-btn" class="btn-roast" hidden>
+          Request Tool for Menu
+        </button>
+        <button type="button" id="empty-reset-btn" class="btn-primary">Show All</button>
+      </div>
+      <p id="request-auth-hint" class="inline-request-status" hidden></p>
+      <p id="request-feedback-msg" class="request-feedback" hidden></p>
+    </div>
+
+    <!-- Café Menu Tool Cards -->
+    <div id="catalog-grid" class="catalog-grid">
+      {% for entry in tools_list %}
+      {% with tool=entry.tool %}
+      <article
+        class="tool-card"
+        data-tool-slug="{{ tool.slug }}"
+        data-tool-name="{{ tool.name|lower }}"
+        data-tool-category="{{ tool.category }}"
+        data-tool-origin="{{ tool.origin_cli|yesno:'true,false' }}"
+        data-tool-search="{{ tool.name|lower }} {{ tool.category|lower }} {{ tool.tagline|lower }} {{ tool.verify_command|lower }}"
+        data-verify-macos="{{ entry.macos_verify }}"
+        data-verify-windows="{{ entry.windows_verify }}"
+        data-verify-linux="{{ entry.linux_verify }}"
+      >
+        <div>
+          <div class="tool-header-row">
+            <div class="tool-identity">
+              <div class="tool-monogram" style="background-color: {{ tool.accent_color }};" aria-hidden="true">
+                {{ tool.monogram }}
+              </div>
+              <div class="tool-title-block">
+                <h3 class="tool-name">
+                  <a href="{% url 'catalog:tool_detail' tool.slug %}">{{ tool.name }}</a>
+                </h3>
+                <div class="tool-meta">
+                  <span>{{ tool.category }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="tabular-nums">{{ tool.setup_time_minutes }}m</span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="save-icon-btn"
+              data-save-toggle="{{ tool.slug }}"
+              aria-label="Save {{ tool.name }} to Order Tray"
+              aria-pressed="false"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+              </svg>
+            </button>
+          </div>
+
+          <p class="tool-tagline">{{ tool.tagline }}</p>
+
+          <!-- Café Menu Leader Rows -->
+          <div class="menu-leader-list">
+            <a href="{{ tool.download_url }}" target="_blank" rel="noopener noreferrer" class="menu-leader-row">
+              <span class="menu-leader-key">Download</span>
+              <span class="menu-leader-dots" aria-hidden="true"></span>
+              <span class="menu-leader-val">{{ tool.download_display }} ↗</span>
+            </a>
+
+            <a href="{{ tool.docs_url }}" target="_blank" rel="noopener noreferrer" class="menu-leader-row">
+              <span class="menu-leader-key">Docs</span>
+              <span class="menu-leader-dots" aria-hidden="true"></span>
+              <span class="menu-leader-val">{{ tool.docs_display }} ↗</span>
+            </a>
+
+            <a href="{{ tool.tutorial_url }}" target="_blank" rel="noopener noreferrer" class="menu-leader-row">
+              <span class="menu-leader-key">Tutorial</span>
+              <span class="menu-leader-dots" aria-hidden="true"></span>
+              <span class="menu-leader-val">{{ tool.tutorial_display }} ↗</span>
+            </a>
+
+            <div class="menu-leader-row">
+              <span class="menu-leader-key">Verify</span>
+              <span class="menu-leader-dots" aria-hidden="true"></span>
+              <button
+                type="button"
+                class="verify-copy-chip"
+                data-copy-verify="{{ tool.slug }}"
+                title="Copy verify command"
+              >
+                <code class="verify-cmd-text">{{ entry.active_verify }}</code>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tool-card-footer">
+          <a
+            href="{% url 'catalog:tool_detail' tool.slug %}?os={{ active_os }}"
+            class="btn-primary btn-sm flex-1 text-center tool-detail-link"
+            data-detail-base="{% url 'catalog:tool_detail' tool.slug %}"
+          >
+            Setup Guide
+          </a>
+          <span class="card-status-text" data-status-for="{{ tool.slug }}">
+            {% if active_os == 'macos' %}macOS{% elif active_os == 'windows' %}Windows{% else %}Linux{% endif %}
+          </span>
+        </div>
+      </article>
+      {% endwith %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Tasting Flights (Curated Beginner Paths) -->
+<section id="paths" class="paths-section">
+  <div class="container">
+    <div class="paths-header-bar">
+      <div>
+        <p class="section-kicker">Tasting Flights</p>
+        <h2 class="section-title-lg">Starter Tool Bundles</h2>
+      </div>
+      <div class="paths-thumb-wrap">
+        <img
+          src="{% static 'catalog/images/cafe_study_table.jpg' %}"
+          alt="Students coding together at a sunlit café oak table"
+          class="paths-thumb"
+        />
+      </div>
+    </div>
+
+    <div class="paths-grid">
+      {% for path in learning_paths %}
+      <article class="path-card" data-path-slug="{{ path.slug }}">
+        <div>
+          <div class="path-meta-row">
+            <span>{{ path.audience }}</span>
+            <span class="tabular-nums path-duration">{{ path.duration_label }}</span>
+          </div>
+          <h3 class="path-title">{{ path.title }}</h3>
+
+          <div class="path-tools-row">
+            {% for tool in path.ordered_tools %}
+            <a
+              href="{% url 'catalog:tool_detail' tool.slug %}"
+              class="path-tool-link"
+              data-path-tool="{{ tool.slug }}"
+            >
+              <span class="path-tool-mono">{{ tool.monogram }}</span>
+              <span>{{ tool.name }}</span>
+            </a>
+            {% if not forloop.last %}
+            <span class="path-arrow" aria-hidden="true">→</span>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="path-footer">
+          <span class="path-progress tabular-nums" data-path-progress="{% for tool in path.ordered_tools %}{{ tool.slug }}{% if not forloop.last %},{% endif %}{% endfor %}">
+            0 of {{ path.ordered_tools|length }} verified
+          </span>
+          <button
+            type="button"
+            class="btn-primary btn-sm"
+            data-add-path="{% for tool in path.ordered_tools %}{{ tool.slug }}{% if not forloop.last %},{% endif %}{% endfor %}"
+          >
+            Add Flight
+          </button>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Compact Café Story & Roadmap (3 clean tiles, zero walls of text) -->
+<section id="origin" class="origin-section">
+  <div class="container">
+    <div class="origin-head">
+      <p class="section-kicker">Café Story</p>
+      <h2 class="section-title">From Ruby CLI to Web Menu</h2>
+    </div>
+
+    <div class="story-trio-grid">
+      <div class="story-card">
+        <span class="story-label">Who It's For</span>
+        <ul class="story-list">
+          <li>Students &amp; first-time coders</li>
+          <li>Self-taught developers</li>
+          <li>Hackathon teams</li>
+          <li>Fresh laptop setups</li>
+        </ul>
+      </div>
+
+      <div class="story-card story-card-sage">
+        <span class="story-label">Ruby Café → Django Web</span>
+        <ul class="story-list">
+          <li>CLI Roots: Python, Ruby, Git, VS Code</li>
+          <li>Web Upgrade: 12 tools + 3 OS guides</li>
+          <li>Setup Flights &amp; Order Tray checklists</li>
+          <li>Curated links only — not an installer</li>
+        </ul>
+      </div>
+
+      <div class="story-card">
+        <span class="story-label">Roadmap</span>
+        <ul class="story-list">
+          <li>01. Web MVP — Menu &amp; detail pages</li>
+          <li>02. OS Guides — Win / Mac / Linux steps</li>
+          <li>03. Expand — Student tests &amp; new tools</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

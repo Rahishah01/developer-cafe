@@ -1,0 +1,197 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Developer Café — Find it. Install it. Learn it.{% endblock %}</title>
+    <meta
+      name="description"
+      content="{% block meta_description %}Trusted downloads, setup guides, and verify commands on one café menu.{% endblock %}"
+    />
+    <meta property="og:title" content="Developer Café — Find it. Install it. Learn it." />
+    <meta
+      property="og:description"
+      content="Trusted downloads, setup guides, and verify commands on one café menu."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{% static 'catalog/css/styles.css' %}" />
+  </head>
+  <body id="top">
+    <!-- Top Bar: 3 clean zones (Brand, 4 short links, 1 Tray action) -->
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="{% url 'catalog:home' %}" class="brand-wordmark">Developer Café</a>
+
+        <nav class="primary-nav" aria-label="Primary navigation">
+          <a href="{% url 'catalog:home' %}#catalog" class="nav-link">Menu</a>
+          <a href="{% url 'catalog:home' %}#paths" class="nav-link">Flights</a>
+          <button
+            type="button"
+            class="nav-link nav-btn-link"
+            data-open-review
+            data-owner-only
+            hidden
+            aria-haspopup="dialog"
+            aria-controls="owner-review-drawer"
+          >
+            Requests<span id="nav-pending-count" class="nav-count-text"></span>
+          </button>
+          <a href="{% url 'catalog:home' %}#origin" class="nav-link">Story</a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="header-auth-btn"
+            class="btn-outline btn-sm"
+          >
+            Sign In
+          </button>
+
+          <button
+            type="button"
+            id="open-tray-btn"
+            class="btn-primary btn-sm"
+            aria-haspopup="dialog"
+            aria-controls="setup-tray-drawer"
+          >
+            Tray<span id="tray-count-label"></span>
+          </button>
+
+          <button
+            type="button"
+            id="mobile-menu-toggle"
+            class="mobile-menu-btn"
+            aria-expanded="false"
+            aria-controls="mobile-nav"
+            aria-label="Toggle navigation menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" hidden>
+        <a href="{% url 'catalog:home' %}#catalog" class="mobile-nav-link">Menu</a>
+        <a href="{% url 'catalog:home' %}#paths" class="mobile-nav-link">Flights</a>
+        <button type="button" class="mobile-nav-link mobile-nav-btn" data-open-review data-owner-only hidden>
+          Requests<span class="nav-pending-mirror"></span>
+        </button>
+        <a href="{% url 'catalog:home' %}#origin" class="mobile-nav-link">Story</a>
+      </nav>
+    </header>
+
+    <main class="site-main">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <a href="{% url 'catalog:home' %}" class="footer-wordmark">Developer Café</a>
+          <p class="footer-meta">
+            Formerly Ruby Café · Curated by Rahi Shah · Links only, not an installer
+          </p>
+          <p class="footer-visitors">
+            <span id="visitor-count-text" class="tabular-nums">{{ unique_visitors_count|default:0 }}</span> unique visitors &amp; devices served
+          </p>
+        </div>
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="{% url 'catalog:home' %}#catalog">Menu</a>
+          <a href="{% url 'catalog:home' %}#paths">Flights</a>
+          <button type="button" class="footer-btn-link" data-open-review data-owner-only hidden>Owner Review</button>
+          <a href="{% url 'catalog:home' %}#origin">Story</a>
+          <button type="button" id="footer-auth-btn" class="footer-btn-link">Sign In</button>
+        </nav>
+      </div>
+    </footer>
+
+    <!-- Setup Tray Slide-Over Drawer -->
+    <div id="setup-tray-backdrop" class="drawer-backdrop" hidden>
+      <aside
+        id="setup-tray-drawer"
+        class="drawer-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="setup-tray-title"
+      >
+        <div class="drawer-header">
+          <div>
+            <h2 id="setup-tray-title" class="drawer-title">Your Order Tray</h2>
+            <p id="tray-progress-subtitle" class="drawer-subtitle">
+              Save tools to track your setup
+            </p>
+          </div>
+          <button
+            type="button"
+            id="close-tray-btn"
+            class="icon-btn"
+            aria-label="Close Order Tray"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div id="tray-items-container" class="drawer-body"></div>
+
+        <div id="tray-footer" class="drawer-footer" hidden>
+          <button type="button" id="copy-markdown-btn" class="btn-primary flex-1">
+            Copy Checklist
+          </button>
+          <button type="button" id="clear-tray-btn" class="btn-outline">
+            Clear
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Owner Tool Requests Review Drawer -->
+    <div id="owner-review-backdrop" class="drawer-backdrop" hidden>
+      <aside
+        id="owner-review-drawer"
+        class="drawer-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="owner-review-title"
+      >
+        <div class="drawer-header">
+          <div>
+            <h2 id="owner-review-title" class="drawer-title">Tool Requests</h2>
+            <p id="review-drawer-subtitle" class="drawer-subtitle">
+              Approve requests to add tools with AI
+            </p>
+          </div>
+          <button
+            type="button"
+            id="close-review-btn"
+            class="icon-btn"
+            aria-label="Close Tool Requests"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div id="review-drawer-body" class="drawer-body"></div>
+      </aside>
+    </div>
+
+    <script type="module" src="{% static 'catalog/js/app.js' %}"></script>
+  </body>
+</html>

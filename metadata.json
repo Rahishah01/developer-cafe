@@ -1,0 +1,6 @@
+{
+  "name": "Developer Café",
+  "description": "Find it. Install it. Learn it. One trusted starting point for discovering developer tools, setting them up, and learning how to use them.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
