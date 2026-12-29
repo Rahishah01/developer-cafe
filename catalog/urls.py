@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import firebase_auth
 
 app_name = 'catalog'
 
@@ -22,4 +23,10 @@ urlpatterns = [
     path('api/internal/requests/<int:req_id>/', views.api_internal_request_detail, name='api_internal_request_detail'),
     path('api/internal/requests/<int:req_id>/approve/', views.api_internal_request_approve, name='api_internal_request_approve'),
     path('api/internal/requests/<int:req_id>/decline/', views.api_internal_request_decline, name='api_internal_request_decline'),
+    path('firebase-applet-config.json', firebase_auth.firebase_config, name='firebase_config', ),
+    path('api/auth/session/', firebase_auth.auth_session, name='auth_session', ),
+    path('api/admin/requests/', views.api_admin_requests, name='api_admin_requests', ),
+    path("api/admin/requests/<int:req_id>/accept/", views.api_admin_request_accept, ),
+    path("api/admin/requests/<int:req_id>/decline/", views.api_admin_request_decline, ),
 ]
+

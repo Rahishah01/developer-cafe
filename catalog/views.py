@@ -4,6 +4,8 @@ import json
 import os
 import re
 from urllib.parse import urlparse
+from .firebase_auth import verify_google_user
+from django.views.decorators.cache import never_cache
 
 from django.db import transaction
 from django.db.models import F, Max, Q, Sum
@@ -446,6 +448,16 @@ def api_visitors_ping(request: HttpRequest) -> JsonResponse:
         visitor_key = f'net_{digest}'
 
     with transaction.atomic():
+        req = get_object_or_404(
+            ToolRequest.objects.select_for_update(),
+            id=req_id
+        )
+
+        if req.status != "pending":
+            return JsonResponse(
+                {"error": "Request already reviewed."},
+                status=409
+            )
         visitor, created = SiteVisitor.objects.get_or_create(
             visitor_key=visitor_key,
             defaults={
@@ -484,56 +496,85 @@ def api_requests_check(request: HttpRequest) -> JsonResponse:
     return JsonResponse(lookup)
 
 
+
 @csrf_exempt
 @require_POST
 def api_requests_create(request: HttpRequest) -> JsonResponse:
-    if not _is_internal_authorized(request):
-        return JsonResponse({'error': 'Please sign in with Google to request a tool.'}, status=401)
+    internal_request = (
+        request.path.startswith("/api/internal/")
+        and _is_internal_authorized(request)
+    )
+
+    user = None if internal_request else verify_google_user(request)
+
+    if not internal_request and user is None:
+        return JsonResponse(
+            {"error": "Please sign in with Google to request a tool."},
+            status=401,
+        )
 
     try:
-        body = json.loads(request.body.decode('utf-8'))
+        body = json.loads(request.body.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
-        return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+        return JsonResponse({"error": "Invalid JSON payload"}, status=400)
 
-    raw_name = re.sub(r'\s+', ' ', str(body.get('query_name', '')).strip())
-    note = re.sub(r'\s+', ' ', str(body.get('requester_note', '')).strip())[:240]
-    requester_uid = str(body.get('requester_uid', '')).strip()[:128]
-    requester_email = str(body.get('requester_email', '')).strip()[:254]
-    requester_name = re.sub(r'\s+', ' ', str(body.get('requester_name', '')).strip())[:140]
+    if not isinstance(body, dict):
+        return JsonResponse({"error": "Invalid JSON payload"}, status=400)
+
+    raw_name = re.sub(r"\s+", " ", str(body.get("query_name", "")).strip())
+    note = re.sub(r"\s+", " ", str(body.get("requester_note", "")).strip())[:240]
+
+    if internal_request:
+        requester_uid = str(body.get("requester_uid", "")).strip()[:128]
+        requester_email = str(body.get("requester_email", "")).strip()[:254]
+        requester_name = str(body.get("requester_name", "")).strip()[:140]
+    else:
+        requester_uid = user["uid"][:128]
+        requester_email = user["email"][:254]
+        requester_name = user["name"][:140]
 
     if not requester_uid or not requester_email:
-        return JsonResponse({'error': 'Verified Google sign-in is required to submit a request.'}, status=401)
+        return JsonResponse(
+            {"error": "Verified Google sign-in is required to submit a request."},
+            status=401,
+        )
 
     lookup = _lookup_query_request_state(raw_name)
-    if lookup['state'] == 'invalid':
+
+    if lookup["state"] == "invalid":
         return JsonResponse(
-            {'error': 'Please enter a valid tool or language name (2 to 80 characters).'},
+            {"error": "Please enter a valid tool or language name (2 to 80 characters)."},
             status=400,
         )
 
-    if lookup['state'] in {'available', 'pending', 'denied'}:
+    if lookup["state"] in {"available", "pending", "denied"}:
         return JsonResponse(lookup)
 
     slug = slugify(raw_name)[:64]
+
     created = ToolRequest.objects.create(
         query_name=raw_name,
         slug=slug,
         requester_note=note,
         requester_uid=requester_uid,
         requester_email=requester_email,
-        requester_name=requester_name or requester_email.split('@')[0],
-        status='pending',
+        requester_name=requester_name or requester_email.split("@")[0],
+        status="pending",
     )
+
     return JsonResponse(
         {
-            'state': 'pending',
-            'status': 'pending',
-            'message': f'"{created.query_name}" was sent for owner approval under {created.requester_email}. Once accepted, it will appear on the menu.',
-            'request': {
-                'id': created.id,
-                'query_name': created.query_name,
-                'slug': created.slug,
-                'status': created.status,
+            "state": "pending",
+            "status": "pending",
+            "message": (
+                f'"{created.query_name}" was sent for owner approval. '
+                "Once accepted, it will appear on the menu."
+            ),
+            "request": {
+                "id": created.id,
+                "query_name": created.query_name,
+                "slug": created.slug,
+                "status": created.status,
             },
         },
         status=201,
@@ -610,7 +651,10 @@ def api_internal_request_approve(request: HttpRequest, req_id: int) -> JsonRespo
     except (ValueError, UnicodeDecodeError):
         return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
 
-    tool_data = body.get('tool')
+    return _approve_tool_data(req_id, body.get('tool'))
+
+
+def _approve_tool_data(req_id, tool_data):
     if not isinstance(tool_data, dict):
         return JsonResponse({'error': 'Missing tool payload'}, status=400)
 
@@ -728,3 +772,99 @@ def api_internal_request_decline(request: HttpRequest, req_id: int) -> JsonRespo
 
     return JsonResponse(_serialize_requests_payload())
 
+
+@require_safe
+@never_cache
+def api_admin_requests(request: HttpRequest) -> JsonResponse:
+    user = verify_google_user(request)
+
+    if user is None:
+        return JsonResponse(
+            {"error": "Please sign in with Google."},
+            status=401,
+        )
+
+    if not user["is_owner"]:
+        return JsonResponse(
+            {"error": "Only the owner can access requests."},
+            status=403,
+        )
+
+    return JsonResponse(_serialize_requests_payload())
+
+
+@csrf_exempt
+@require_POST
+def api_admin_request_accept(request, req_id):
+    from .tool_ai import generate_tool, ToolAIError
+
+    user = verify_google_user(request)
+
+    if not user:
+        return JsonResponse(
+            {"error": "Please sign in."},
+            status=401
+        )
+
+    if not user["is_owner"]:
+        return JsonResponse(
+            {"error": "Owner access required."},
+            status=403
+        )
+
+    req = get_object_or_404(ToolRequest, id=req_id)
+
+    if req.status != "pending":
+        return JsonResponse(
+            {"error": "Request already reviewed."},
+            status=409
+        )
+
+    try:
+        tool = generate_tool(
+            req.query_name,
+            req.requester_note
+        )
+
+        return _approve_tool_data(req_id, tool)
+
+    except ToolAIError as exc:
+        return JsonResponse(
+            {"error": str(exc)},
+            status=502
+        )
+
+
+@csrf_exempt
+@require_POST
+def api_admin_request_decline(request, req_id):
+    user = verify_google_user(request)
+
+    if not user:
+        return JsonResponse(
+            {"error": "Please sign in."},
+            status=401
+        )
+
+    if not user["is_owner"]:
+        return JsonResponse(
+            {"error": "Owner access required."},
+            status=403
+        )
+
+    updated = ToolRequest.objects.filter(
+        id=req_id,
+        status="pending"
+    ).update(
+        status="rejected",
+        rejection_reason="Declined by site owner.",
+        reviewed_at=timezone.now()
+    )
+
+    if not updated:
+        return JsonResponse(
+            {"error": "Request missing or already reviewed."},
+            status=409
+        )
+
+    return JsonResponse(_serialize_requests_payload())
